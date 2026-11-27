@@ -1,0 +1,22 @@
+name: extract
+on: workflow_dispatch
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install osmium==4.3.2 shapely==2.0.7
+      - run: curl -sSL -o japan.osm.pbf https://download.geofabrik.de/asia/japan-latest.osm.pbf && ls -l japan.osm.pbf
+      - run: python extract_places.py japan.osm.pbf places.jsonl /tmp/node-index.bin
+      - run: python to_sql.py places.jsonl places.sql && wc -l places.jsonl && ls -l places.sql
+      - run: python -c "import json,collections;c=collections.Counter(json.loads(l)['pref'] for l in open('places.jsonl'));print(sorted(c.items()))"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: places
+          path: |
+            places.sql
+            places.jsonl
+          retention-days: 7
